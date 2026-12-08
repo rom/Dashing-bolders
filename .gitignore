@@ -1,0 +1,7 @@
+/build/
+/data/
+/tls/
+*.pem
+*.srl
+*.pp
+deploy/selinux/tmp/

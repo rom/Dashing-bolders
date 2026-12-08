@@ -1,0 +1,45 @@
+{
+  "listen": "",
+  "port": 443,
+  "redirect_port": 80,
+  "public_url": "https://game.example.com",
+
+  "tls_cert": "/etc/dashing-boulders/tls/fullchain.pem",
+  "tls_key": "/etc/dashing-boulders/tls/privkey.pem",
+  "tls_min_version": "1.2",
+  "hsts": true,
+  "acme_webroot": "/var/lib/dashing-boulders-acme",
+
+  "data_dir": "/var/lib/dashing-boulders",
+  "levels_dir": "",
+  "static_dir": "",
+
+  "title": "Dashing Boulders",
+  "default_difficulty": "normal",
+  "top_n": 10,
+  "max_name_len": 16,
+  "allow_submit": true,
+  "max_score": 50000000,
+  "session_secret": "",
+
+  "read_timeout": "10s",
+  "write_timeout": "20s",
+  "idle_timeout": "90s",
+  "max_header_bytes": 16384,
+  "rate_limit": 5,
+  "rate_burst": 30,
+  "trusted_proxies": [],
+
+  "log_level": "info",
+  "log_format": "text",
+  "access_log": false,
+
+  "harden": true,
+  "no_new_privs": true,
+  "drop_caps": true,
+  "landlock": true,
+  "seccomp": true,
+  "strict_sandbox": false,
+  "user": "",
+  "group": ""
+}

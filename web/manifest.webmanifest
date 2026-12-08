@@ -1,0 +1,9 @@
+{
+  "name": "Dashing Boulders",
+  "short_name": "Boulders",
+  "start_url": "./",
+  "display": "fullscreen",
+  "background_color": "#0b0806",
+  "theme_color": "#120c08",
+  "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

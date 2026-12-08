@@ -1,0 +1,28 @@
+name: Avalanche
+hint: Jade freezes gravity for a while and obsidian shields you from rocks. Use them wisely.
+required: 25
+time: 200
+theme: ice
+map:
+SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS
+SP.OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOS
+S..OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOS
+S..eeeeeeeeeeee..........eeeeeeeeeeeee.S
+S......................................S
+Sj.....O.O.O.O........O.O.O.O..........S
+S......e.e.e.e....b...e.e.e.e.......h..S
+S......................................S
+S..OOOO......OOOO.......OOOO.......OOO.S
+S..eeee......eeee.......eeee.......eee.S
+S......................................S
+S..........j...........................S
+S.OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOS
+S.rrrrr.......sssss.......ddddd........S
+S......................................S
+S...O.O.O.O.........l.........O.O.O.O..S
+S...a.a.a.a...................a.a.a.a..S
+S......................................S
+S..OOOOOOOOOOOOOO......OOOOOOOOOOOOOO..S
+S..vvvvvvvvvvvvvv...b..gggggggggggg..X.S
+S......................................S
+SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS

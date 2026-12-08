@@ -1,0 +1,17 @@
+## <summary>Dashing Boulders web game server.</summary>
+
+########################################
+## <summary>
+##	Allow a domain to write ACME challenge files for Dashing Boulders.
+## </summary>
+## <param name="domain">
+##	<summary>Domain allowed access.</summary>
+## </param>
+#
+interface(`dashing_boulders_manage_acme',`
+	gen_require(`
+		type dashing_boulders_acme_t;
+	')
+	manage_dirs_pattern($1, dashing_boulders_acme_t, dashing_boulders_acme_t)
+	manage_files_pattern($1, dashing_boulders_acme_t, dashing_boulders_acme_t)
+')

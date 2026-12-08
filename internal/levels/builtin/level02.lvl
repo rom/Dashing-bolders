@@ -1,0 +1,28 @@
+name: Rolling Stones
+hint: Boulders roll off each other and off brick walls. Push a boulder sideways by walking into it.
+required: 12
+time: 170
+theme: earth
+map:
+SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS
+SP..O.O.O.O....O.O.O.O....O.O.O.O......S
+S...e.e.e.e....O.O.O.O....e.e.e.e......S
+S..............e.e.e.e.................S
+S......................................S
+S######....##############....######....S
+S.........O..............O.............S
+S....e....e....r....v.....e....O...e...S
+S......................................S
+S..O.O.O.....O..........O.....O.O.O....S
+S..O.O.O....O.O........O.O....O.O.O....S
+S..e.e.e...O.O.O......O.O.O...e.e.e....S
+S..........e...e......c...c............S
+S......................................S
+S....##########......##########........S
+S.......O.....h........O.........l.....S
+S.......s..............s...............S
+S........................O.O...........S
+S...O.......O..........O.O.O.O.........S
+S..O.O.....O.O.......e.e.d.e.e......X..S
+S......................................S
+SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS

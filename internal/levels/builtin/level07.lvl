@@ -1,0 +1,29 @@
+name: Alchemist's Wall
+hint: Drop boulders onto the shimmering transmuter wall - they come out the other side as gems while it is active.
+required: 20
+time: 200
+theme: arcane
+transmute_time: 25
+map:
+SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS
+SP.....................................S
+S..OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO..S
+S..OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO..S
+S......................................S
+S......................................S
+S..##################MMMMMMMMMMMMMMMM..S
+S..#.................                ..S
+S..#.......e......e.......e............S
+S..#...................................S
+S..#....h..........j.........t.........S
+S..#####################...............S
+S......................................S
+S.....O....O....O....O.................S
+S.....e....e....e....e.......O..O..O...S
+S......................................S
+S.....................MMMMMM...........S
+S......................................S
+S..........v......g.......v............S
+S...............................X......S
+S......................................S
+SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS

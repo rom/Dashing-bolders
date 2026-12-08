@@ -1,0 +1,31 @@
+name: Heart of the Mountain
+hint: Everything you have learned, all at once. Good luck, digger.
+required: 35
+time: 260
+theme: lava
+slime_rate: 0.03
+slime_max: 100
+transmute_time: 20
+map:
+SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS
+SP..O.O.O.O.O........y......O.O.O.O.O.OS
+S...e.e.e.e.e...............e.e.e.e.e.eS
+S.######....######.....######..........S
+S.#  F #....#  B #.....#  F #....O.O...S
+S.######....######.....######....d.d...S
+S......................................S
+S..OOOOOOOOOO.........m.........h......S
+S......................................S
+S..MMMMMMMMMM..........................S
+S..          .....########.......O.O.O.S
+S.................#  Z   #.......e.e.e.S
+S..O..O..O........#      #.............S
+S..e..e..e........########......j......S
+S.....b................................S
+S.#########.........O.O.O.......#####..S
+S.#gggggg #.........r.s.r.......#ppp#..S
+S.###..####.....l...............#####..S
+S.......................q..............S
+S..O.....O.....O.....O.....O....t.O..X.S
+S......................................S
+SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS

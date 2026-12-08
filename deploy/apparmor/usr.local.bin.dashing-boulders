@@ -1,0 +1,54 @@
+# AppArmor profile for Dashing Boulders (Debian/Ubuntu/SUSE).
+# Install: cp usr.local.bin.dashing-boulders /etc/apparmor.d/ &&
+#          apparmor_parser -r /etc/apparmor.d/usr.local.bin.dashing-boulders
+abi <abi/3.0>,
+include <tunables/global>
+
+profile dashing-boulders /usr/local/bin/dashing-boulders flags=(enforce) {
+  include <abstractions/base>
+
+  # bind < 1024, then dropped; setuid/setgid only when started as root with -user
+  capability net_bind_service,
+  capability setuid,
+  capability setgid,
+  capability setpcap,
+
+  network inet stream,
+  network inet6 stream,
+  network unix stream,
+  deny network inet dgram,
+  deny network inet6 dgram,
+  deny network raw,
+  deny network packet,
+
+  /usr/local/bin/dashing-boulders mr,
+
+  # configuration and TLS
+  /etc/dashing-boulders/ r,
+  /etc/dashing-boulders/** r,
+  /etc/letsencrypt/live/** r,
+  /etc/letsencrypt/archive/** r,
+  /var/lib/dashing-boulders-acme/** r,
+
+  # data
+  owner /var/lib/dashing-boulders/ rw,
+  owner /var/lib/dashing-boulders/** rwk,
+
+  # runtime
+  /etc/mime.types r,
+  /etc/passwd r,
+  /etc/group r,
+  /etc/nsswitch.conf r,
+  /usr/share/zoneinfo/** r,
+  /etc/localtime r,
+  /sys/kernel/mm/transparent_hugepage/hpage_pmd_size r,
+  /proc/sys/net/core/somaxconn r,
+  @{PROC}/@{pid}/** r,
+
+  # never execute anything
+  deny /bin/** x,
+  deny /usr/bin/** x,
+  deny /sbin/** x,
+  deny /usr/sbin/** x,
+  deny @{HOME}/** rwx,
+}
