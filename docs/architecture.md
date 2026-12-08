@@ -127,7 +127,7 @@ code) easy to maintain, and the embedded client is about 150 KB.
 | `sprites.js` | procedural painting of every sprite (terrain, 18 items, boulder variants, digger, monsters, portal, bomb, explosion) |
 | `renderer.js` | camera, culling, interpolation, particles, lighting, palettes, screen effects |
 | `audio.js` | synthesised sound effects and ambient music |
-| `input.js` | key-binding map, last-pressed-wins direction, edge-triggered actions, touch pad |
+| `input.js` | key-binding map, last-pressed-wins direction, edge-triggered actions, touch D-pad (slide between directions) and drag-to-walk on the canvas |
 | `settings.js` | persistent settings, default bindings, level-unlock progress |
 | `api.js` | fetch wrapper |
 | `main.js` | screens and menus, the game loop, HUD, Top 10 flow, settings and help UI |

@@ -46,6 +46,7 @@ export const DEFAULTS = {
   sfx: true,
   music: true,
   touchControls: 'auto',
+  vibration: true,
   reducedMotion: false,
 };
 

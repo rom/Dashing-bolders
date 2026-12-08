@@ -75,13 +75,20 @@ function toast(msg, ms = 1800) {
 async function init() {
   applyUiSettings();
   renderer = new Renderer($('game'), settings);
-  window.addEventListener('resize', () => renderer.resize());
+  window.addEventListener('resize', layout);
+  window.addEventListener('orientationchange', layout);
+  window.visualViewport?.addEventListener('resize', layout);
+  if (window.ResizeObserver) new ResizeObserver(() => renderer.resize()).observe($('game'));
+  // Leaving the tab/app (phone call, home button, notification) pauses the game.
+  document.addEventListener('visibilitychange', () => { if (document.hidden && app.mode === 'playing') pause(); });
+  document.addEventListener('fullscreenchange', updateFullscreenButtons);
   settings.onChange((k) => {
     if (k === 'zoom' || k === '*') renderer.resize();
     if (['colors', 'colorPreset', 'uiScale', 'touchControls', '*'].includes(k)) applyUiSettings();
     if (k === 'colors' || k === 'colorPreset') renderer.spriteKey = '';
   });
   input.attachTouch($('touch'));
+  input.attachSwipe($('game'), () => app.mode === 'playing' && app.touch);
 
   const unlock = () => { audio.unlock(); audio.startMusic(); };
   window.addEventListener('pointerdown', unlock, { once: false });
@@ -115,6 +122,52 @@ function applyUiSettings() {
   const touch = tc === 'on' || (tc === 'auto' && window.matchMedia('(pointer: coarse)').matches);
   app.touch = touch;
   $('touch').classList.toggle('hidden', !(touch && app.mode === 'playing'));
+  if (!(touch && app.mode === 'playing')) input.resetTouch($('touch'));
+  layout();
+}
+
+/**
+ * Fit the play field between the HUD bar and (on portrait touch screens) the
+ * docked control panel. In landscape the controls float over the sides of
+ * the cave instead, where the camera has room to spare.
+ */
+function layout() {
+  const root = document.documentElement;
+  const touchEl = $('touch');
+  const portrait = window.innerHeight > window.innerWidth * 1.05;
+  touchEl.classList.toggle('docked', portrait);
+  root.classList.toggle('portrait', portrait);
+  const hud = $('hud');
+  const top = hud.classList.contains('hidden') ? 0 : hud.getBoundingClientRect().height;
+  const bottom = portrait && !touchEl.classList.contains('hidden') ? touchEl.getBoundingClientRect().height : 0;
+  root.style.setProperty('--top', `${Math.round(top)}px`);
+  root.style.setProperty('--bottom', `${Math.round(bottom)}px`);
+  if (renderer) renderer.resize();
+}
+
+function fullscreenSupported() {
+  return !!(document.fullscreenEnabled && document.documentElement.requestFullscreen);
+}
+
+function updateFullscreenButtons() {
+  const on = !!document.fullscreenElement;
+  for (const id of ['btn-fullscreen', 'btn-pause-fullscreen']) {
+    const b = $(id);
+    b.classList.toggle('hidden', !fullscreenSupported());
+    b.textContent = on ? '⛶ Exit full screen' : '⛶ Full screen';
+  }
+  setTimeout(layout, 50);
+}
+
+function toggleFullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  else document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => toast('Full screen is not available'));
+}
+
+function buzz(pattern) {
+  if (settings.get('vibration') && navigator.vibrate) {
+    try { navigator.vibrate(pattern); } catch { /* ignore */ }
+  }
 }
 
 function wireButtons() {
@@ -130,6 +183,9 @@ function wireButtons() {
   $('btn-pause-settings').onclick = () => { buildSettings('controls'); show('settings', true); };
   $('btn-pause-help').onclick = () => { buildHelp(); show('help', true); };
   $('btn-quit').onclick = quitToTitle;
+  $('btn-fullscreen').onclick = toggleFullscreen;
+  $('btn-pause-fullscreen').onclick = toggleFullscreen;
+  updateFullscreenButtons();
   $('btn-next').onclick = nextLevel;
   $('btn-again').onclick = () => newGame(app.startLevel || 0);
   $('btn-over-title').onclick = quitToTitle;
@@ -203,6 +259,7 @@ function showIntro() {
   $('intro-diff').textContent = DIFFICULTIES[app.difficulty].label;
   $('hud').classList.remove('hidden');
   updateHud(true);
+  layout();
   show('intro');
 }
 
@@ -270,7 +327,10 @@ function onGameEvents(events) {
         renderer.cam.init = false;
         showIntro();
         break;
-      case 'exitOpen': toast('The portal is open!'); break;
+      case 'exitOpen': toast('The portal is open!'); buzz(30); break;
+      case 'hurt': buzz(60); break;
+      case 'death': buzz([90, 60, 160]); break;
+      case 'explode': buzz(40); break;
       case 'power': toast(`${POWERS[e.power].name}!`, 1200); break;
       case 'extraLife': toast('Extra life!', 1200); break;
       case 'timeUp': toast('Out of time!'); break;
@@ -297,6 +357,8 @@ async function gameOver(won) {
   const g = app.game;
   app.mode = 'over';
   $('touch').classList.add('hidden');
+  input.resetTouch($('touch'));
+  layout();
   $('over-title').textContent = won ? 'You conquered the mountain!' : 'Game over';
   $('over-title').className = won ? 'glow' : '';
   $('over-sub').textContent = `${DIFFICULTIES[app.difficulty].label} · reached cave ${g.levelNumber()} · ${g.totalGems} treasures`;
@@ -506,10 +568,10 @@ function renderTable(box, entries, highlightRank) {
   box.replaceChildren();
   if (!entries.length) { box.append(h('div', { class: 'empty', text: 'No scores yet — be the first!' })); return; }
   const tbl = h('table', null,
-    h('thead', null, h('tr', null, h('th', { text: '#' }), h('th', { text: 'Name' }), h('th', { class: 'num', text: 'Score' }), h('th', { class: 'num', text: 'Cave' }), h('th', { text: 'Date' }))),
+    h('thead', null, h('tr', null, h('th', { text: '#' }), h('th', { text: 'Name' }), h('th', { class: 'num', text: 'Score' }), h('th', { class: 'num', text: 'Cave' }), h('th', { class: 'date', text: 'Date' }))),
     h('tbody', null, entries.map((e, i) => h('tr', { class: `rank-${i + 1}${highlightRank === i + 1 ? ' me' : ''}` },
       h('td', { text: String(i + 1) }), h('td', { text: e.name }), h('td', { class: 'num', text: e.score.toLocaleString() }),
-      h('td', { class: 'num', text: String(e.level) }), h('td', { text: new Date(e.date).toLocaleDateString() })))));
+      h('td', { class: 'num', text: String(e.level) }), h('td', { class: 'date', text: new Date(e.date).toLocaleDateString() })))));
   box.append(tbl);
 }
 
@@ -562,7 +624,8 @@ function buildSettings(tab) {
       setting('Screen shake', null, checkbox('screenShake')),
       setting('Smooth camera', null, checkbox('smoothCamera')),
       setting('Vignette', 'Darkened screen edges.', checkbox('vignette')),
-      setting('Touch controls', null, select('touchControls', [['auto', 'Automatic'], ['on', 'Always'], ['off', 'Never']])),
+      setting('Touch controls', 'On-screen pad, plus drag anywhere on the cave to walk.', select('touchControls', [['auto', 'Automatic'], ['on', 'Always'], ['off', 'Never']])),
+      setting('Vibration', 'Buzz on hits and explosions (phones that support it).', checkbox('vibration')),
       setting('Show FPS', null, checkbox('showFps')),
     );
   } else if (tab === 'colors') {

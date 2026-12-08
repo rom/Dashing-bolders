@@ -53,9 +53,14 @@ export class Renderer {
     this.canvas.width = this.cw;
     this.canvas.height = this.ch;
     const zoom = this.settings.get('zoom');
-    // aim for ~ (22 / zoom) tiles across, within sane limits
-    const base = Math.min(rect.width / (22 / zoom), rect.height / (13 / zoom));
-    this.ts = Math.max(18, Math.round(Math.min(96, base) * dpr));
+    // Aim for roughly 300 visible tiles regardless of aspect ratio, so a
+    // portrait phone gets big tiles (scrolling camera) instead of fitting
+    // the whole cave width. Never show fewer than ~8 tiles on the short side.
+    const w = Math.max(1, rect.width), h = Math.max(1, rect.height);
+    let base = Math.min(Math.sqrt((w * h) / 300), Math.min(w, h) / 8);
+    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) base = Math.max(base, 34);
+    base *= zoom;
+    this.ts = Math.max(18, Math.round(Math.min(110, base) * dpr));
     this.light.width = this.cw; this.light.height = this.ch;
     this.buildVignette();
     this.spriteKey = '';
