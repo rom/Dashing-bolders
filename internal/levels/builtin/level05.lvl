@@ -1,0 +1,28 @@
+name: The Vault
+hint: Pyrite gives you a bomb. Press B to place it, then run! Bombs crack brick but never steel.
+required: 15
+time: 180
+theme: metal
+map:
+SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS
+SP......y....................y.........S
+S...........###########..........e.....S
+S..e........#ggggggggg#......O.........S
+S...........#ggggggggg#..........e.....S
+S.....O.....###########................S
+S......................................S
+S..########.............########.......S
+S..#vvvvvv#.....y.......#cccccc#...O...S
+S..#vvvvvv#.............#cccccc#.......S
+S..########.............########.......S
+S......e.......e.......e.......e.......S
+S..O...................................S
+S...........SSSSSSSSSSSS..........s....S
+S...........SppppppppppS...............S
+S...........S##########S......O........S
+S....e......S..........S...............S
+S...........S...h..r...S.....e....e....S
+S...........S..........S...............S
+S....O........e...e.......r.....e...X..S
+S......................................S
+SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS

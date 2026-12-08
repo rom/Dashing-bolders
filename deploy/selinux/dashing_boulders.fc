@@ -1,0 +1,5 @@
+/usr/local/bin/dashing-boulders	--	gen_context(system_u:object_r:dashing_boulders_exec_t,s0)
+/usr/bin/dashing-boulders		--	gen_context(system_u:object_r:dashing_boulders_exec_t,s0)
+/etc/dashing-boulders(/.*)?			gen_context(system_u:object_r:dashing_boulders_conf_t,s0)
+/var/lib/dashing-boulders(/.*)?		gen_context(system_u:object_r:dashing_boulders_var_lib_t,s0)
+/var/lib/dashing-boulders-acme(/.*)?	gen_context(system_u:object_r:dashing_boulders_acme_t,s0)

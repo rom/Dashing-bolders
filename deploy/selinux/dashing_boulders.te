@@ -1,0 +1,64 @@
+policy_module(dashing_boulders, 1.0.0)
+
+########################################
+# Declarations
+
+type dashing_boulders_t;
+type dashing_boulders_exec_t;
+init_daemon_domain(dashing_boulders_t, dashing_boulders_exec_t)
+
+type dashing_boulders_conf_t;
+files_config_file(dashing_boulders_conf_t)
+
+type dashing_boulders_var_lib_t;
+files_type(dashing_boulders_var_lib_t)
+
+type dashing_boulders_acme_t;
+files_type(dashing_boulders_acme_t)
+
+type dashing_boulders_port_t;
+corenet_port(dashing_boulders_port_t)
+
+########################################
+# Local policy
+
+# Only bind privileged ports; the daemon drops this right after binding.
+allow dashing_boulders_t self:capability net_bind_service;
+dontaudit dashing_boulders_t self:capability { setpcap sys_admin };
+allow dashing_boulders_t self:process { getsched setsched signal setcap setrlimit getcap };
+allow dashing_boulders_t self:fifo_file rw_fifo_file_perms;
+allow dashing_boulders_t self:unix_stream_socket create_stream_socket_perms;
+allow dashing_boulders_t self:tcp_socket { create_stream_socket_perms listen accept };
+
+# Network: listen only, never connect anywhere.
+corenet_tcp_bind_generic_node(dashing_boulders_t)
+allow dashing_boulders_t dashing_boulders_port_t:tcp_socket name_bind;
+corenet_tcp_bind_http_port(dashing_boulders_t)
+corenet_tcp_bind_http_cache_port(dashing_boulders_t)
+corenet_tcp_sendrecv_generic_if(dashing_boulders_t)
+corenet_tcp_sendrecv_generic_node(dashing_boulders_t)
+
+# Configuration and TLS material
+list_dirs_pattern(dashing_boulders_t, dashing_boulders_conf_t, dashing_boulders_conf_t)
+read_files_pattern(dashing_boulders_t, dashing_boulders_conf_t, dashing_boulders_conf_t)
+read_lnk_files_pattern(dashing_boulders_t, dashing_boulders_conf_t, dashing_boulders_conf_t)
+miscfiles_read_generic_certs(dashing_boulders_t)
+
+# ACME http-01 challenge files (written by certbot)
+list_dirs_pattern(dashing_boulders_t, dashing_boulders_acme_t, dashing_boulders_acme_t)
+read_files_pattern(dashing_boulders_t, dashing_boulders_acme_t, dashing_boulders_acme_t)
+
+# High-score database
+manage_dirs_pattern(dashing_boulders_t, dashing_boulders_var_lib_t, dashing_boulders_var_lib_t)
+manage_files_pattern(dashing_boulders_t, dashing_boulders_var_lib_t, dashing_boulders_var_lib_t)
+files_var_lib_filetrans(dashing_boulders_t, dashing_boulders_var_lib_t, dir)
+files_search_var_lib(dashing_boulders_t)
+
+# Runtime basics
+kernel_read_system_state(dashing_boulders_t)
+kernel_read_kernel_sysctls(dashing_boulders_t)
+dev_read_sysfs(dashing_boulders_t)
+dev_read_urand(dashing_boulders_t)
+files_read_etc_files(dashing_boulders_t)
+miscfiles_read_localization(dashing_boulders_t)
+logging_send_syslog_msg(dashing_boulders_t)
