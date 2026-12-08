@@ -42,8 +42,25 @@ runs out. Leftover seconds and health become bonus points.
 | Give up this life | R |
 | Toggle sound | M |
 
-On touch devices an on-screen D-pad appears automatically. You can force it on
-or off in Settings → Graphics.
+### Phones and tablets
+
+The client is responsive and works with touch only:
+
+* **On-screen pad.** On touch devices a D-pad plus Grab / Bomb / Pause buttons
+  appear automatically (force them on or off in Settings → Graphics). Keep your
+  thumb on the pad and slide it to change direction without lifting.
+* **Drag to walk.** Put a finger anywhere on the cave and drag in a direction;
+  the digger keeps walking while you hold. Drag the other way to turn around.
+* **Portrait** puts the controls in a deck under the cave, so they never cover
+  the map. **Landscape** floats them over the left and right edges.
+* Tiles are sized from the screen area (bigger on phones), and the camera
+  follows the digger; **Zoom** in Settings → Graphics adjusts it.
+* The game **pauses by itself** when you switch apps, lock the screen or take a
+  call.
+* **Full screen** is in the title and pause menus where the browser supports it
+  (iOS Safari doesn't; use "Add to Home Screen" there instead).
+* **Vibration** on hits, deaths and explosions can be turned off in
+  Settings → Graphics (only on devices that support it).
 
 ### Treasures
 
@@ -114,7 +131,7 @@ Settings are stored in your browser (localStorage):
 * **Controls**: two key slots per action. Click a slot and press the new key;
   Esc cancels. A key can only be bound once.
 * **Graphics**: zoom, interface size, particles (high/low/off), screen shake,
-  smooth camera, vignette, touch controls, FPS counter.
+  smooth camera, vignette, touch controls, vibration, FPS counter.
 * **Colors**: the cave palette (per cave, classic, neon, pastel, mono, forest
   or custom), custom background/dirt/brick/steel colours, the digger's overalls
   and helmet, and the interface accent colour.
