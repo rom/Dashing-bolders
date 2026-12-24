@@ -24,6 +24,7 @@ metals and minerals with special powers, and a server-side Top 10 for each diffi
   HMAC-signed session tokens and rate limiting.
 * **Settings**: remap every key, choose colour palettes or custom colours (cave,
   digger, interface), zoom, particles, camera, audio, and touch controls.
+* **English and Swedish**: follows the browser, or pick a flag in the top right corner.
 * **Configuration** through command-line flags, environment variables or a JSON
   file. Every option, including the network port, is available in all three.
 * **TLS**: scripts for self-signed certificates (optionally with a local CA) and
