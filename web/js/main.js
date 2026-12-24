@@ -7,6 +7,8 @@ import { Settings, ACTIONS, keyLabel, progress } from './settings.js';
 import { Input } from './input.js';
 import { Audio } from './audio.js';
 import { api } from './api.js';
+import { t, N_, locale, pickLang, setLang, onLang, liveText } from './i18n.js';
+import { mountFlags, showFlags } from './flags.js';
 import { itemIconURL, boulderIconURL, makeCanvas, drawEmber, drawPrism, drawSlime, drawExit, drawBomb } from './sprites.js';
 
 const $ = (id) => document.getElementById(id);
@@ -64,15 +66,18 @@ function hideScreens() { for (const s of SCREENS) $(`screen-${s}`).classList.add
 
 let toastTimer;
 function toast(msg, ms = 1800) {
-  const t = $('toast');
-  t.textContent = msg;
-  t.classList.remove('hidden');
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.add('hidden'), ms);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), ms);
 }
 
 // ------------------------------------------------------------------ setup
 async function init() {
+  setLang(pickLang(settings.get('lang'))); // before the page is filled in
+  mountFlags((code) => settings.set('lang', code));
+  onLang(langChanged);
   applyUiSettings();
   renderer = new Renderer($('game'), settings);
   window.addEventListener('resize', layout);
@@ -100,18 +105,34 @@ async function init() {
     Object.assign(app.info, info);
     app.levels = levels;
   } catch (e) {
-    $('footer-note').textContent = `Could not reach the server: ${e.message}`;
+    liveText($('footer-note'), () => t('Could not reach the server: {error}', { error: t(e.message) }));
     return;
   }
   document.title = app.info.title;
   app.difficulty = DIFFICULTIES[settings.get('difficulty')] ? settings.get('difficulty') : (app.info.defaultDifficulty || 'normal');
   $('name-input').maxLength = app.info.maxNameLen;
-  $('footer-note').textContent = `${app.levels.length} caves · v${app.info.version || 'dev'}`;
+  liveText($('footer-note'), () => `${t('{n} caves', { n: app.levels.length })} · v${app.info.version || 'dev'}`);
   $('hud-gem-icon').src = itemIconURL(T.EMERALD, 44);
   buildDifficultyPicker();
   startDemo();
   requestAnimationFrame(frame);
   window.addEventListener('keydown', globalKeys);
+}
+
+/** Text the code fills in itself; the rest follows by itself (i18n.js). */
+function langChanged() {
+  updateFullscreenButtons();
+  if (app.levels.length) buildDifficultyPicker();
+  updateHud(true);
+  if (app.mode === 'intro') fillIntro();
+  if (app.mode === 'complete') fillComplete();
+  if (app.mode === 'over') fillOver();
+  const scr = currentScreen();
+  if (scr === 'levels') buildLevelSelect();
+  if (scr === 'scores') openScores(app.scoreTab);
+  if (scr === 'settings') buildSettings(app.settingsTab);
+  if (scr === 'help') buildHelp();
+  layout();
 }
 
 function applyUiSettings() {
@@ -132,6 +153,10 @@ function applyUiSettings() {
  * the cave instead, where the camera has room to spare.
  */
 function layout() {
+  // The flags go away while playing; on the other screens the HUD bar makes room.
+  const playing = ['playing', 'completing', 'ending'].includes(app.mode);
+  showFlags(!playing);
+  $('hud').classList.toggle('with-flags', !playing);
   const root = document.documentElement;
   const touchEl = $('touch');
   const portrait = window.innerHeight > window.innerWidth * 1.05;
@@ -154,14 +179,14 @@ function updateFullscreenButtons() {
   for (const id of ['btn-fullscreen', 'btn-pause-fullscreen']) {
     const b = $(id);
     b.classList.toggle('hidden', !fullscreenSupported());
-    b.textContent = on ? '⛶ Exit full screen' : '⛶ Full screen';
+    b.textContent = '⛶ ' + (on ? t('Exit full screen') : t('Full screen'));
   }
   setTimeout(layout, 50);
 }
 
 function toggleFullscreen() {
   if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
-  else document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => toast('Full screen is not available'));
+  else document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => toast(t('Full screen is not available')));
 }
 
 function buzz(pattern) {
@@ -198,7 +223,7 @@ function globalKeys(e) {
   if (tag === 'INPUT' || tag === 'SELECT') return;
   const keys = settings.get('keys');
   const is = (a) => keys[a].includes(e.code);
-  if (is('mute')) { const on = audio.toggleMute(); toast(on ? 'Sound on' : 'Sound off'); return; }
+  if (is('mute')) { const on = audio.toggleMute(); toast(on ? t('Sound on') : t('Sound off')); return; }
   if (app.mode === 'intro' && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); beginPlay(); return; }
   if (app.mode === 'complete' && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); nextLevel(); return; }
   if (is('pause')) {
@@ -209,29 +234,30 @@ function globalKeys(e) {
 }
 
 // ------------------------------------------------------------------ difficulty
+const DIFF_DESCS = {
+  'super-easy': N_('Relaxed: 9 lives, 6 health, double time, slow monsters, fewer gems needed.'),
+  'easy': N_('Gentle: 5 lives, 5 health, extra time and slower monsters.'),
+  'normal': N_('The intended challenge: 3 lives, 3 health.'),
+  'hard': N_('Faster caves, less time, more gems required. Score x1.5.'),
+  'super-hard': N_('One hit and you are out. Score x2.'),
+  'insane': N_('One life. One hit. Blistering speed. Score x3. Good luck.'),
+};
+
 function buildDifficultyPicker() {
   const box = $('diff-picker');
   box.replaceChildren();
-  const descs = {
-    'super-easy': 'Relaxed: 9 lives, 6 health, double time, slow monsters, fewer gems needed.',
-    'easy': 'Gentle: 5 lives, 5 health, extra time and slower monsters.',
-    'normal': 'The intended challenge: 3 lives, 3 health.',
-    'hard': 'Faster caves, less time, more gems required. Score x1.5.',
-    'super-hard': 'One hit and you are out. Score x2.',
-    'insane': 'One life. One hit. Blistering speed. Score x3. Good luck.',
-  };
   for (const d of DIFF_ORDER) {
     const b = h('button', {
-      class: `pill d-${d}`, role: 'radio', 'aria-checked': String(d === app.difficulty), text: DIFFICULTIES[d].label,
+      class: `pill d-${d}`, role: 'radio', 'aria-checked': String(d === app.difficulty), text: t(DIFFICULTIES[d].label),
       onclick: () => {
         app.difficulty = d; settings.set('difficulty', d);
         box.querySelectorAll('.pill').forEach((p) => p.setAttribute('aria-checked', String(p === b)));
-        $('diff-desc').textContent = descs[d];
+        $('diff-desc').textContent = t(DIFF_DESCS[d]);
       },
     });
     box.append(b);
   }
-  $('diff-desc').textContent = descs[app.difficulty];
+  $('diff-desc').textContent = t(DIFF_DESCS[app.difficulty]);
 }
 
 // ------------------------------------------------------------------ game flow
@@ -248,15 +274,19 @@ async function newGame(startLevel) {
   showIntro();
 }
 
-function showIntro() {
+function fillIntro() {
   const g = app.game;
-  app.mode = 'intro';
-  $('intro-num').textContent = `Cave ${g.levelNumber()} of ${app.levels.length}`;
-  $('intro-name').textContent = g.level.name;
-  $('intro-hint').textContent = g.level.hint || '';
+  $('intro-num').textContent = t('Cave {n} of {total}', { n: g.levelNumber(), total: app.levels.length });
+  $('intro-name').textContent = t(g.level.name);
+  $('intro-hint').textContent = t(g.level.hint || '');
   $('intro-req').textContent = g.required;
   $('intro-time').textContent = Math.round(g.timeLeft);
-  $('intro-diff').textContent = DIFFICULTIES[app.difficulty].label;
+  $('intro-diff').textContent = t(DIFFICULTIES[app.difficulty].label);
+}
+
+function showIntro() {
+  app.mode = 'intro';
+  fillIntro();
   $('hud').classList.remove('hidden');
   updateHud(true);
   layout();
@@ -323,55 +353,70 @@ function onGameEvents(events) {
         app.mode = 'ending';
         break;
       case 'retry':
-        toast(`Ouch! ${g.lives} ${g.lives === 1 ? 'life' : 'lives'} left`);
+        toast(g.lives === 1 ? t('Ouch! 1 life left') : t('Ouch! {n} lives left', { n: g.lives }));
         renderer.cam.init = false;
         showIntro();
         break;
-      case 'exitOpen': toast('The portal is open!'); buzz(30); break;
+      case 'exitOpen': toast(t('The portal is open!')); buzz(30); break;
       case 'hurt': buzz(60); break;
       case 'death': buzz([90, 60, 160]); break;
       case 'explode': buzz(40); break;
-      case 'power': toast(`${POWERS[e.power].name}!`, 1200); break;
-      case 'extraLife': toast('Extra life!', 1200); break;
-      case 'timeUp': toast('Out of time!'); break;
-      case 'slimeCrystal': toast('The slime crystallised into diamonds!'); break;
-      case 'slimeStone': toast('The slime grew too big and turned to stone!'); break;
-      case 'transmuterOn': toast('The transmuter wall awakens…', 1400); break;
+      case 'power': toast(`${t(POWERS[e.power].name)}!`, 1200); break;
+      case 'extraLife': toast(t('Extra life!'), 1200); break;
+      case 'timeUp': toast(t('Out of time!')); break;
+      case 'slimeCrystal': toast(t('The slime crystallised into diamonds!')); break;
+      case 'slimeStone': toast(t('The slime grew too big and turned to stone!')); break;
+      case 'transmuterOn': toast(t('The transmuter wall awakens…'), 1400); break;
       default: break;
     }
   }
 }
 
 function showComplete() {
-  const g = app.game;
   app.mode = 'complete';
+  fillComplete();
+  show('complete');
+  layout();
+}
+
+function fillComplete() {
+  const g = app.game;
   $('tally-gems').textContent = `${g.collected} / ${g.required}`;
   $('tally-time').textContent = `+${g.bonus.time}`;
   $('tally-hp').textContent = `+${g.bonus.hp}`;
-  $('tally-score').textContent = g.score.toLocaleString();
-  $('btn-next').firstChild.textContent = g.levelIndex + 1 >= app.levels.length ? 'Finish ' : 'Next cave ';
-  show('complete');
+  $('tally-score').textContent = g.score.toLocaleString(locale());
+  $('btn-next').firstChild.textContent = g.levelIndex + 1 >= app.levels.length ? t('Finish') + ' ' : t('Next cave') + ' ';
+}
+
+function fillOver() {
+  const g = app.game, { won, entries, rank, error } = app.over;
+  $('over-title').textContent = won ? t('You conquered the mountain!') : t('Game over');
+  $('over-title').className = won ? 'glow' : '';
+  $('over-sub').textContent = t('{difficulty} · reached cave {cave} · {n} treasures', { difficulty: t(DIFFICULTIES[app.difficulty].label), cave: g.levelNumber(), n: g.totalGems });
+  $('over-score').textContent = g.score.toLocaleString(locale());
+  const box = $('over-table');
+  box.replaceChildren();
+  if (error) box.textContent = t('High scores unavailable: {error}', { error: t(error) });
+  else if (entries) renderTable(box, entries, rank);
 }
 
 async function gameOver(won) {
   const g = app.game;
   app.mode = 'over';
+  app.over = { won };
   $('touch').classList.add('hidden');
   input.resetTouch($('touch'));
   layout();
-  $('over-title').textContent = won ? 'You conquered the mountain!' : 'Game over';
-  $('over-title').className = won ? 'glow' : '';
-  $('over-sub').textContent = `${DIFFICULTIES[app.difficulty].label} · reached cave ${g.levelNumber()} · ${g.totalGems} treasures`;
-  $('over-score').textContent = g.score.toLocaleString();
-  $('submit-msg').textContent = '';
-  $('over-table').replaceChildren();
+  liveText($('submit-msg'), null);
+  fillOver();
   const form = $('name-form');
   form.classList.add('hidden');
   show('over');
   try {
     const d = await api.scores(app.difficulty);
     const entries = d.entries || [];
-    renderTable($('over-table'), entries);
+    app.over = { won, entries };
+    fillOver();
     const qualifies = g.score > 0 && app.info.allowSubmit &&
       (entries.length < app.info.topN || g.score > entries[entries.length - 1].score);
     if (qualifies) {
@@ -380,7 +425,8 @@ async function gameOver(won) {
       setTimeout(() => $('name-input').focus(), 50);
     }
   } catch (e) {
-    $('over-table').textContent = `High scores unavailable: ${e.message}`;
+    app.over = { won, error: e.message };
+    fillOver();
   }
 }
 
@@ -399,10 +445,11 @@ async function submitScore(ev) {
     });
     app.token = null;
     $('name-form').classList.add('hidden');
-    renderTable($('over-table'), res.entries, res.rank);
-    toast(res.rank ? `You placed #${res.rank}!` : 'Score saved');
+    Object.assign(app.over, { entries: res.entries, rank: res.rank });
+    fillOver();
+    toast(res.rank ? t('You placed #{rank}!', { rank: res.rank }) : t('Score saved'));
   } catch (e) {
-    $('submit-msg').textContent = `Could not save: ${e.message}`;
+    liveText($('submit-msg'), () => t('Could not save: {error}', { error: t(e.message) }));
   } finally {
     btn.disabled = false;
   }
@@ -474,14 +521,14 @@ function updateHud(force) {
   if (!g) return;
   if (force) for (const k in hudCache) delete hudCache[k];
   setText('hud-level', String(g.levelNumber()));
-  setText('hud-name', g.level.name);
+  setText('hud-name', t(g.level.name));
   setText('hud-gems', String(g.collected));
   setText('hud-required', String(g.required));
   $('hud-gems').parentElement.classList.toggle('done', g.exitOpen);
   const sec = Math.max(0, Math.ceil(g.timeLeft));
   setText('hud-time', String(sec));
   $('hud-time').parentElement.classList.toggle('low', sec <= 10 && g.state === 'playing');
-  setText('hud-score', g.score.toLocaleString());
+  setText('hud-score', g.score.toLocaleString(locale()));
   setText('hud-lives', String(g.lives));
   setText('hud-bombs', String(g.bombs));
   const heartKey = `${g.hp}/${g.maxHp}`;
@@ -498,7 +545,7 @@ function updateHud(force) {
   if (hudCache.powers !== pKey) {
     hudCache.powers = pKey;
     pbox.replaceChildren(...active.map((k) => {
-      const el = h('span', { class: 'power', 'data-power': k }, POWERS[k].label, h('span', { class: 'bar' }));
+      const el = h('span', { class: 'power', 'data-power': k }, t(POWERS[k].label), h('span', { class: 'bar' }));
       el.style.color = POWERS[k].color;
       return el;
     }));
@@ -522,8 +569,8 @@ function levelThumb(L) {
   };
   for (let y = 0; y < L.height; y++) {
     for (let xx = 0; xx < L.width; xx++) {
-      const t = LEGEND[L.map[y][xx]];
-      x.fillStyle = col[t] || ITEMS[t]?.glow || '#000';
+      const tile = LEGEND[L.map[y][xx]];
+      x.fillStyle = col[tile] || ITEMS[tile]?.glow || '#000';
       x.fillRect(xx * scale, y * scale, scale, scale);
     }
   }
@@ -541,41 +588,45 @@ function buildLevelSelect() {
       onclick: () => { if (ok) newGame(i); },
     },
     h('img', { src: levelThumb(L), alt: '' }),
-    h('span', { class: 'n', text: `Cave ${i + 1}${ok ? '' : ' 🔒'}` }),
-    h('b', { text: L.name }),
-    h('span', { class: 'meta', text: `${L.required} gems · ${L.time}s${L.dark ? ' · dark' : ''}` })));
+    h('span', { class: 'n', text: t('Cave {n}', { n: i + 1 }) + (ok ? '' : ' 🔒') }),
+    h('b', { text: t(L.name) }),
+    h('span', { class: 'meta', text: t('{n} gems · {time} s', { n: L.required, time: L.time }) + (L.dark ? ' · ' + t('dark') : '') })));
   });
 }
 
 // ------------------------------------------------------------------ scores
 async function openScores(diff) {
+  app.scoreTab = diff;
   const tabs = $('score-tabs');
   tabs.replaceChildren(...DIFF_ORDER.map((d) => h('button', {
-    class: 'tab', role: 'tab', 'aria-selected': String(d === diff), text: DIFFICULTIES[d].label,
+    class: 'tab', role: 'tab', 'aria-selected': String(d === diff), text: t(DIFFICULTIES[d].label),
     onclick: () => openScores(d),
   })));
   const box = $('score-table');
-  box.textContent = 'Loading…';
+  box.textContent = t('Loading…');
   try {
     const data = await api.scores(diff);
     renderTable(box, data.entries || []);
   } catch (e) {
-    box.textContent = `Could not load scores: ${e.message}`;
+    box.textContent = t('Could not load scores: {error}', { error: t(e.message) });
   }
 }
 
 function renderTable(box, entries, highlightRank) {
   box.replaceChildren();
-  if (!entries.length) { box.append(h('div', { class: 'empty', text: 'No scores yet — be the first!' })); return; }
+  if (!entries.length) { box.append(h('div', { class: 'empty', text: t('No scores yet — be the first!') })); return; }
   const tbl = h('table', null,
-    h('thead', null, h('tr', null, h('th', { text: '#' }), h('th', { text: 'Name' }), h('th', { class: 'num', text: 'Score' }), h('th', { class: 'num', text: 'Cave' }), h('th', { class: 'date', text: 'Date' }))),
+    h('thead', null, h('tr', null, h('th', { text: '#' }), h('th', { text: t('Name') }), h('th', { class: 'num', text: t('Score') }), h('th', { class: 'num', text: t('Cave') }), h('th', { class: 'date', text: t('Date') }))),
     h('tbody', null, entries.map((e, i) => h('tr', { class: `rank-${i + 1}${highlightRank === i + 1 ? ' me' : ''}` },
-      h('td', { text: String(i + 1) }), h('td', { text: e.name }), h('td', { class: 'num', text: e.score.toLocaleString() }),
-      h('td', { class: 'num', text: String(e.level) }), h('td', { class: 'date', text: new Date(e.date).toLocaleDateString() })))));
+      h('td', { text: String(i + 1) }), h('td', { text: e.name }), h('td', { class: 'num', text: e.score.toLocaleString(locale()) }),
+      h('td', { class: 'num', text: String(e.level) }), h('td', { class: 'date', text: new Date(e.date).toLocaleDateString(locale()) })))));
   box.append(tbl);
 }
 
 // ------------------------------------------------------------------ settings UI
+const PRESET_LABELS = {
+  classic: N_('Classic'), neon: N_('Neon'), pastel: N_('Pastel'), mono: N_('Mono'), forest: N_('Forest'),
+};
 function setting(label, help, control) {
   return h('div', { class: 'setting' }, h('label', null, label, help ? h('span', { class: 'help', text: help }) : null), control);
 }
@@ -592,7 +643,8 @@ function range(key, min, max, step) {
 }
 
 function buildSettings(tab) {
-  const tabs = [['controls', 'Controls'], ['graphics', 'Graphics'], ['colors', 'Colors'], ['audio', 'Audio'], ['game', 'Game']];
+  app.settingsTab = tab;
+  const tabs = [['controls', t('Controls')], ['graphics', t('Graphics')], ['colors', t('Colors')], ['audio', t('Audio')], ['game', t('Game')]];
   $('settings-tabs').replaceChildren(...tabs.map(([id, label]) => h('button', {
     class: 'tab', role: 'tab', 'aria-selected': String(id === tab), text: label, onclick: () => buildSettings(id),
   })));
@@ -604,7 +656,7 @@ function buildSettings(tab) {
       const btns = [0, 1].map((slot) => {
         const b = h('button', { class: 'keybtn', text: keyLabel(keys[a.id][slot]) });
         b.onclick = () => {
-          b.classList.add('listening'); b.textContent = 'Press a key…';
+          b.classList.add('listening'); b.textContent = t('Press a key…');
           input.captureNext((code) => {
             if (code) settings.setKey(a.id, slot, code);
             buildSettings('controls');
@@ -612,25 +664,25 @@ function buildSettings(tab) {
         };
         return b;
       });
-      body.append(setting(a.label, null, h('div', null, btns)));
+      body.append(setting(t(a.label), null, h('div', null, btns)));
     }
-    body.append(h('p', { class: 'dim', text: 'Click a slot and press the new key (Esc cancels). Each key can only be bound once.' }));
-    body.append(h('div', { class: 'row end' }, h('button', { class: 'btn small', text: 'Reset controls', onclick: () => { settings.reset('keys'); buildSettings('controls'); } })));
+    body.append(h('p', { class: 'dim', text: t('Click a slot and press the new key (Esc cancels). Each key can only be bound once.') }));
+    body.append(h('div', { class: 'row end' }, h('button', { class: 'btn small', text: t('Reset controls'), onclick: () => { settings.reset('keys'); buildSettings('controls'); } })));
   } else if (tab === 'graphics') {
     body.append(
-      setting('Zoom', 'How close the camera is.', range('zoom', 0.6, 1.8, 0.1)),
-      setting('Interface size', null, range('uiScale', 0.8, 1.4, 0.05)),
-      setting('Particles', 'Dust, sparks and debris.', select('particles', [['high', 'High'], ['low', 'Low'], ['off', 'Off']])),
-      setting('Screen shake', null, checkbox('screenShake')),
-      setting('Smooth camera', null, checkbox('smoothCamera')),
-      setting('Vignette', 'Darkened screen edges.', checkbox('vignette')),
-      setting('Touch controls', 'On-screen pad, plus drag anywhere on the cave to walk.', select('touchControls', [['auto', 'Automatic'], ['on', 'Always'], ['off', 'Never']])),
-      setting('Vibration', 'Buzz on hits and explosions (phones that support it).', checkbox('vibration')),
-      setting('Show FPS', null, checkbox('showFps')),
+      setting(t('Zoom'), t('How close the camera is.'), range('zoom', 0.6, 1.8, 0.1)),
+      setting(t('Interface size'), null, range('uiScale', 0.8, 1.4, 0.05)),
+      setting(t('Particles'), t('Dust, sparks and debris.'), select('particles', [['high', t('High')], ['low', t('Low')], ['off', t('Off')]])),
+      setting(t('Screen shake'), null, checkbox('screenShake')),
+      setting(t('Smooth camera'), null, checkbox('smoothCamera')),
+      setting(t('Vignette'), t('Darkened screen edges.'), checkbox('vignette')),
+      setting(t('Touch controls'), t('On-screen pad, plus drag anywhere on the cave to walk.'), select('touchControls', [['auto', t('Automatic')], ['on', t('Always')], ['off', t('Never')]])),
+      setting(t('Vibration'), t('Buzz on hits and explosions (phones that support it).'), checkbox('vibration')),
+      setting(t('Show FPS'), null, checkbox('showFps')),
     );
   } else if (tab === 'colors') {
-    const presets = [['auto', 'Per cave (default)'], ...Object.keys(COLOR_PRESETS).map((k) => [k, k[0].toUpperCase() + k.slice(1)]), ['custom', 'Custom']];
-    body.append(setting('Cave palette', 'Colours of dirt, walls and background.', select('colorPreset', presets)));
+    const presets = [['auto', t('Per cave (default)')], ...Object.keys(COLOR_PRESETS).map((k) => [k, t(PRESET_LABELS[k])]), ['custom', t('Custom')]];
+    body.append(setting(t('Cave palette'), t('Colours of dirt, walls and background.'), select('colorPreset', presets)));
     const colors = settings.get('colors');
     const colorInput = (k, label, help) => setting(label, help, h('input', {
       type: 'color', value: colors[k],
@@ -641,26 +693,26 @@ function buildSettings(tab) {
       },
     }));
     body.append(
-      h('h3', { text: 'Custom cave colours' }),
-      colorInput('background', 'Background'), colorInput('dirt', 'Dirt'), colorInput('brick', 'Brick wall'), colorInput('steel', 'Steel wall'),
-      h('h3', { text: 'Digger' }),
-      colorInput('suit', 'Overalls'), colorInput('helmet', 'Helmet'),
-      h('h3', { text: 'Interface' }),
-      colorInput('accent', 'Accent colour'),
-      h('div', { class: 'row end' }, h('button', { class: 'btn small', text: 'Reset colours', onclick: () => { settings.reset('colors'); buildSettings('colors'); } })),
+      h('h3', { text: t('Custom cave colours') }),
+      colorInput('background', t('Background')), colorInput('dirt', t('Dirt')), colorInput('brick', t('Brick wall')), colorInput('steel', t('Steel wall')),
+      h('h3', { text: t('Digger') }),
+      colorInput('suit', t('Overalls')), colorInput('helmet', t('Helmet')),
+      h('h3', { text: t('Interface') }),
+      colorInput('accent', t('Accent colour')),
+      h('div', { class: 'row end' }, h('button', { class: 'btn small', text: t('Reset colours'), onclick: () => { settings.reset('colors'); buildSettings('colors'); } })),
     );
   } else if (tab === 'audio') {
     body.append(
-      setting('Volume', null, range('volume', 0, 1, 0.05)),
-      setting('Sound effects', null, checkbox('sfx')),
-      setting('Ambient music', null, checkbox('music')),
+      setting(t('Volume'), null, range('volume', 0, 1, 0.05)),
+      setting(t('Sound effects'), null, checkbox('sfx')),
+      setting(t('Ambient music'), null, checkbox('music')),
     );
   } else if (tab === 'game') {
     const name = h('input', { type: 'text', maxLength: app.info.maxNameLen, value: settings.get('playerName'), onchange: (e) => settings.set('playerName', e.target.value.trim()) });
     body.append(
-      setting('Player name', 'Pre-filled when you enter the Top 10.', name),
-      setting('Default difficulty', null, select('difficulty', DIFF_ORDER.map((d) => [d, DIFFICULTIES[d].label]))),
-      h('div', { class: 'row end' }, h('button', { class: 'btn small danger', text: 'Reset all settings', onclick: () => { settings.reset(); buildSettings('game'); } })),
+      setting(t('Player name'), t('Pre-filled when you enter the Top 10.'), name),
+      setting(t('Default difficulty'), null, select('difficulty', DIFF_ORDER.map((d) => [d, t(DIFFICULTIES[d].label)]))),
+      h('div', { class: 'row end' }, h('button', { class: 'btn small danger', text: t('Reset all settings'), onclick: () => { settings.reset(); buildSettings('game'); } })),
     );
   }
 }
@@ -671,32 +723,30 @@ function buildHelp() {
   body.replaceChildren();
   const keys = settings.get('keys');
   body.append(
-    h('p', null, 'Dig through the cave, collect enough gems to open the portal, then escape through it before the time runs out. ',
-      'Boulders and gems fall when there is nothing beneath them and roll off round things — don\'t stand under them! ',
-      'You have several health points; when they run out you lose a life and the cave restarts.'),
-    h('h3', { text: 'Controls' }),
-    h('div', { class: 'controls-list' }, ACTIONS.map((a) => h('div', null, h('b', { text: a.label + ': ' }), keys[a.id].filter(Boolean).map(keyLabel).join(' / ') || '—'))),
-    h('p', { class: 'dim', text: 'Change them under Settings → Controls. Hold Grab plus a direction to dig or collect without moving — handy for snatching a gem from under a boulder.' }),
+    h('p', { text: t('Dig through the cave, collect enough gems to open the portal, then escape through it before the time runs out. Boulders and gems fall when there is nothing beneath them and roll off round things — don’t stand under them! You have several health points; when they run out you lose a life and the cave restarts.') }),
+    h('h3', { text: t('Controls') }),
+    h('div', { class: 'controls-list' }, ACTIONS.map((a) => h('div', null, h('b', { text: t(a.label) + ': ' }), keys[a.id].filter(Boolean).map(keyLabel).join(' / ') || '—'))),
+    h('p', { class: 'dim', text: t('Change them under Settings → Controls. Hold Grab plus a direction to dig or collect without moving — handy for snatching a gem from under a boulder.') }),
   );
-  const legendItem = (src, name, desc, pts) => h('div', { class: 'legend-item' }, h('img', { src, alt: '' }), h('div', null, h('b', { text: name }), h('span', { text: desc }), pts ? h('div', { class: 'pts', text: pts }) : null));
+  const legendItem = (src, name, desc, pts) => h('div', { class: 'legend-item' }, h('img', { src, alt: '' }), h('div', null, h('b', { text: t(name) }), h('span', { text: t(desc) }), pts ? h('div', { class: 'pts', text: pts }) : null));
   const group = (title, kind) => [
     h('h3', { text: title }),
     h('div', { class: 'legend' }, Object.keys(ITEMS).map(Number).filter((k) => ITEMS[k].kind === kind).map((k) =>
-      legendItem(itemIconURL(k, 88), ITEMS[k].name, ITEMS[k].desc, `${ITEMS[k].score} pts${ITEMS[k].quota ? ' · counts for the portal' : ''}`))),
+      legendItem(itemIconURL(k, 88), ITEMS[k].name, ITEMS[k].desc, t('{n} pts', { n: ITEMS[k].score }) + (ITEMS[k].quota ? ' · ' + t('counts for the portal') : '')))),
   ];
-  body.append(...group('Gems (open the portal)', 'gem'), ...group('Metals (extra score)', 'metal'), ...group('Minerals (special powers)', 'mineral'));
+  body.append(...group(t('Gems (open the portal)'), 'gem'), ...group(t('Metals (extra score)'), 'metal'), ...group(t('Minerals (special powers)'), 'mineral'));
   const actorIcon = (fn) => {
     const c = makeCanvas(88); fn(c.getContext('2d')); return c.toDataURL();
   };
-  body.append(h('h3', { text: 'Dangers & cave features' }), h('div', { class: 'legend' },
-    legendItem(boulderIconURL(88), 'Boulder', 'Falls and rolls. Hurts when it lands on you. Push it sideways if there is space behind it.'),
-    legendItem(actorIcon((x) => drawEmber(x, 0, 0, 88, 1, 0)), 'Ember', 'Follows walls. Explodes when it touches you. Crush it with a boulder or blast it.'),
-    legendItem(actorIcon((x) => drawPrism(x, 0, 0, 88, 1, 0)), 'Prism', 'Explodes into nine diamonds when crushed or blasted.'),
-    legendItem(actorIcon((x) => drawSlime(x, 0, 0, 88, 1, 0, 0)), 'Slime', 'Grows through dirt. Trap it and it turns into diamonds; let it grow too big and it turns into boulders.'),
-    legendItem(actorIcon((x) => drawExit(x, 0, 0, 88, 1, true)), 'Portal', 'Opens when you have collected enough gems.'),
-    legendItem(actorIcon((x) => drawBomb(x, 0, 0, 88, 1, 30)), 'Bomb', 'Collect pyrite to get bombs. Destroys brick, boulders and monsters, but never steel.'),
+  body.append(h('h3', { text: t('Dangers & cave features') }), h('div', { class: 'legend' },
+    legendItem(boulderIconURL(88), N_('Boulder'), N_('Falls and rolls. Hurts when it lands on you. Push it sideways if there is space behind it.')),
+    legendItem(actorIcon((x) => drawEmber(x, 0, 0, 88, 1, 0)), N_('Ember'), N_('Follows walls. Explodes when it touches you. Crush it with a boulder or blast it.')),
+    legendItem(actorIcon((x) => drawPrism(x, 0, 0, 88, 1, 0)), N_('Prism'), N_('Explodes into nine diamonds when crushed or blasted.')),
+    legendItem(actorIcon((x) => drawSlime(x, 0, 0, 88, 1, 0, 0)), N_('Slime'), N_('Grows through dirt. Trap it and it turns into diamonds; let it grow too big and it turns into boulders.')),
+    legendItem(actorIcon((x) => drawExit(x, 0, 0, 88, 1, true)), N_('Portal'), N_('Opens when you have collected enough gems.')),
+    legendItem(actorIcon((x) => drawBomb(x, 0, 0, 88, 1, 30)), N_('Bomb'), N_('Collect pyrite to get bombs. Destroys brick, boulders and monsters, but never steel.')),
   ));
-  body.append(h('p', { class: 'dim', text: 'Bonuses: remaining seconds and health are converted to points when you clear a cave. Every 10,000 points grants an extra life. Gems collected beyond the quota are worth 50% extra.' }));
+  body.append(h('p', { class: 'dim', text: t('Bonuses: remaining seconds and health are converted to points when you clear a cave. Every 10,000 points grants an extra life. Gems collected beyond the quota are worth 50% extra.') }));
 }
 
 init();

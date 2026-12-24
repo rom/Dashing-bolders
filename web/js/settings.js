@@ -1,17 +1,19 @@
 // Persistent user settings (localStorage).
 
+import { N_, t } from './i18n.js';
+
 const KEY = 'dashing-boulders.settings.v1';
 
 export const ACTIONS = [
-  { id: 'up', label: 'Move up' },
-  { id: 'down', label: 'Move down' },
-  { id: 'left', label: 'Move left' },
-  { id: 'right', label: 'Move right' },
-  { id: 'grab', label: 'Grab / dig without moving (hold)' },
-  { id: 'bomb', label: 'Place bomb' },
-  { id: 'pause', label: 'Pause / menu' },
-  { id: 'restart', label: 'Give up this life (restart cave)' },
-  { id: 'mute', label: 'Toggle sound' },
+  { id: 'up', label: N_('Move up') },
+  { id: 'down', label: N_('Move down') },
+  { id: 'left', label: N_('Move left') },
+  { id: 'right', label: N_('Move right') },
+  { id: 'grab', label: N_('Grab / dig without moving (hold)') },
+  { id: 'bomb', label: N_('Place bomb') },
+  { id: 'pause', label: N_('Pause / menu') },
+  { id: 'restart', label: N_('Give up this life (restart cave)') },
+  { id: 'mute', label: N_('Toggle sound') },
 ];
 
 export const DEFAULT_KEYS = {
@@ -29,6 +31,7 @@ export const DEFAULT_KEYS = {
 export const DEFAULTS = {
   playerName: '',
   difficulty: '',
+  lang: '', // en | sv | '' = as the browser
   keys: DEFAULT_KEYS,
   colorPreset: 'auto',
   colors: {
@@ -82,7 +85,7 @@ export class Settings {
   reset(section) {
     if (section === 'keys') this.set('keys', clone(DEFAULT_KEYS));
     else if (section === 'colors') { this.set('colors', clone(DEFAULTS.colors)); this.set('colorPreset', 'auto'); }
-    else { this.data = clone(DEFAULTS); this.save(); for (const fn of this.listeners) fn('*'); }
+    else { this.data = { ...clone(DEFAULTS), lang: this.data.lang }; this.save(); for (const fn of this.listeners) fn('*'); }
   }
   setKey(action, slot, code) {
     const keys = clone(this.data.keys);
@@ -111,9 +114,9 @@ export const progress = {
 export function keyLabel(code) {
   if (!code) return '—';
   const map = {
-    ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Space: 'Space',
-    ShiftLeft: 'L-Shift', ShiftRight: 'R-Shift', ControlLeft: 'L-Ctrl', ControlRight: 'R-Ctrl',
-    AltLeft: 'L-Alt', AltRight: 'R-Alt', Escape: 'Esc', Enter: 'Enter', Backspace: 'Bksp', Tab: 'Tab',
+    ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Space: t('Space'),
+    ShiftLeft: t('L-Shift'), ShiftRight: t('R-Shift'), ControlLeft: t('L-Ctrl'), ControlRight: t('R-Ctrl'),
+    AltLeft: t('L-Alt'), AltRight: t('R-Alt'), Escape: 'Esc', Enter: 'Enter', Backspace: t('Bksp'), Tab: 'Tab',
   };
   if (map[code]) return map[code];
   if (code.startsWith('Key')) return code.slice(3);

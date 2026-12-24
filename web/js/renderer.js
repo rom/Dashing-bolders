@@ -1,5 +1,6 @@
 // Canvas renderer: camera, terrain, interpolated actors, particles, lights.
 
+import { t } from './i18n.js';
 import { T, ITEMS, isCollectible } from './tiles.js';
 import {
   buildSprites, makeCanvas, shade, rgba, sparkleStar,
@@ -221,7 +222,7 @@ export class Renderer {
           this.flash = { color: '#d8f6ff', a: 0.4 };
           break;
         case 'extraLife':
-          this.spawn({ x: game.px + 0.5, y: game.py - 0.2, vx: 0, vy: -1.2, life: 0, max: 1.6, color: '#7dffb0', text: '1 UP!', type: 'text', size: 0.5 });
+          this.spawn({ x: game.px + 0.5, y: game.py - 0.2, vx: 0, vy: -1.2, life: 0, max: 1.6, color: '#7dffb0', text: t('1 UP!'), type: 'text', size: 0.5 });
           break;
         case 'power':
           this.spawn({ x: game.px + 0.5, y: game.py + 0.5, vx: 0, vy: 0, life: 0, max: 0.7, color: '#ffffff', size: 1.6, type: 'ring' });
